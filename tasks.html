@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Tasks | TeamFlow Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 min-h-screen">
+
+    <nav class="bg-white border-b border-slate-200 px-8 py-4 flex justify-between items-center shadow-sm sticky top-0 z-40">
+        <div class="flex items-center gap-2">
+            <div class="bg-blue-600 p-1.5 rounded-lg text-white">
+                <i class="fas fa-check-double"></i>
+            </div>
+            <span class="text-xl font-bold text-slate-800 tracking-tight">TeamFlow <span class="text-blue-600">Pro</span></span>
+        </div>
+        <div class="flex gap-6 items-center font-medium text-slate-600">
+            <a href="dashboard.html" class="hover:text-blue-600 transition">Dashboard</a>
+            <a href="tasks.html" class="text-blue-600 border-b-2 border-blue-600">Tasks</a>
+            <button onclick="toggleModal()" class="bg-blue-600 text-white px-5 py-2 rounded-xl hover:bg-blue-700 transition shadow-lg shadow-blue-100">
+                <i class="fas fa-plus mr-1"></i> New Task
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-8">
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-slate-800">Task Management</h1>
+            <p class="text-slate-500 mt-1">Real-time updates from your SQL database.</p>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+            <table class="w-full text-left">
+                <thead class="bg-slate-50/50 border-b border-slate-100 text-slate-500 uppercase text-xs font-bold tracking-wider">
+                    <tr>
+                        <th class="px-8 py-5">Task Name</th>
+                        <th class="px-8 py-5">Assigned To</th>
+                        <th class="px-8 py-5">Due Date</th>
+                        <th class="px-8 py-5">Status</th>
+                        <th class="px-8 py-5 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="task-list-container" class="divide-y divide-slate-50">
+                    <tr id="loading-row">
+                        <td colspan="5" class="px-8 py-10 text-center text-slate-400">
+                            <i class="fas fa-spinner fa-spin mr-2"></i> Loading tasks from database...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <div id="task-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 transition-all">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100">
+            <div class="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+                <h3 class="text-xl font-bold text-slate-800">Assign New Task</h3>
+                <button onclick="toggleModal()" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+            </div>
+
+            <form id="task-form" class="p-8 space-y-5">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2 italic">What needs to be done?</label>
+                    <input type="text" id="task-title" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition" placeholder="e.g. Fix login responsive issue">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2 italic">Who is responsible?</label>
+                    <select id="task-assignee" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition">
+                        <option value="Admin">Admin (Me)</option>
+                        <option value="Rahul Kumar">Rahul Kumar</option>
+                        <option value="Sneha Singh">Sneha Singh</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2 italic">Deadline</label>
+                    <input type="date" id="task-date" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition">
+                </div>
+
+                <div class="flex gap-4 pt-4">
+                    <button type="button" onclick="toggleModal()" class="flex-1 px-4 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold hover:bg-slate-200 transition">Cancel</button>
+                    <button type="submit" class="flex-1 px-4 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition">Save Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:5000/tasks";
+
+        // 1. Fetch Tasks from Backend on Load
+        async function fetchTasks() {
+            try {
+                const response = await fetch(API_URL);
+                const tasks = await response.json();
+                renderTasks(tasks);
+            } catch (error) {
+                console.error("Error fetching tasks:", error);
+                document.getElementById('task-list-container').innerHTML = `<tr><td colspan="5" class="text-center py-10 text-red-500 font-bold">Failed to connect to Backend Server!</td></tr>`;
+            }
+        }
+
+        // 2. Render Tasks into Table
+        function renderTasks(tasks) {
+            const container = document.getElementById('task-list-container');
+            if (tasks.length === 0) {
+                container.innerHTML = `<tr><td colspan="5" class="text-center py-10 text-slate-400">No tasks found. Create one!</td></tr>`;
+                return;
+            }
+
+            container.innerHTML = tasks.map(task => `
+                <tr class="hover:bg-blue-50/30 transition">
+                    <td class="px-8 py-5">
+                        <p class="font-bold text-slate-700">${task.title}</p>
+                        <p class="text-[10px] text-blue-500 font-bold uppercase tracking-widest mt-1">ID: #00${task.id}</p>
+                    </td>
+                    <td class="px-8 py-5 text-slate-600 font-medium">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-blue-600 text-xs font-bold border border-slate-200">${task.assigned_to ? task.assigned_to[0] : '?'}</span>
+                            ${task.assigned_to || 'Unassigned'}
+                        </div>
+                    </td>
+                    <td class="px-8 py-5 text-slate-500 text-sm">${task.due_date || 'No Deadline'}</td>
+                    <td class="px-8 py-5">
+                        <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-[10px] font-black uppercase tracking-tighter">
+                            ${task.status || 'Pending'}
+                        </span>
+                    </td>
+                    <td class="px-8 py-5 text-right">
+                        <button class="text-slate-300 hover:text-red-500 transition text-lg"><i class="fas fa-trash-alt"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // 3. Handle Form Submit (POST to Backend)
+        document.getElementById('task-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const newTask = {
+                title: document.getElementById('task-title').value,
+                assigned_to: document.getElementById('task-assignee').value,
+                due_date: document.getElementById('task-date').value,
+                description: "Full stack task"
+            };
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(newTask)
+                });
+
+                if (response.ok) {
+                    this.reset();
+                    toggleModal();
+                    fetchTasks(); // Refresh list
+                }
+            } catch (err) {
+                alert("Could not save task. Check server!");
+            }
+        });
+
+        // 4. Modal Toggle
+        function toggleModal() {
+            document.getElementById('task-modal').classList.toggle('hidden');
+        }
+
+        // Initial Load
+        window.onload = fetchTasks;
+    </script>
+</body>
+
+</html>
